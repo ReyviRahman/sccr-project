@@ -14,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Support\Enums\Size;
 
 class CategoriesTable
 {
@@ -131,7 +132,8 @@ class CategoriesTable
                     ->color('gray'),
 
                 CreateAction::make()
-                    ->label('New Category')
+                    ->label('')
+                    ->icon('heroicon-m-plus-circle')
                     ->url(fn (): string => CategoryResource::getUrl('create')),
 
                 BulkActionGroup::make([
@@ -210,7 +212,8 @@ class CategoriesTable
                 fn (Action $action) => $action
                     ->button()
                     ->label('Columns')
-                    ->icon('heroicon-m-adjustments-horizontal'),
+                    ->icon('heroicon-m-adjustments-horizontal')
+                    ->size(Size::Medium)
             )
             ->deferColumnManager(false);
     }

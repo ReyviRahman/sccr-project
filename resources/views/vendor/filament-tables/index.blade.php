@@ -296,8 +296,11 @@
                         @endif
                     </div>
                 @endif
+                
 
                 {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_BEFORE, scopes: static::class) }}
+
+                
 
                 <div
                     @if (! $hasHeaderToolbar) x-cloak @endif
@@ -308,6 +311,29 @@
                     {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_START, scopes: static::class) }}
 
                     <div class="fi-ta-actions fi-align-start fi-wrapped">
+                        {{-- Per page kiri --}}
+                        @if ($hasPagination)
+                            @php
+                                $paginationPageOptions = $getPaginationPageOptions();
+                            @endphp
+
+                            @if (count($paginationPageOptions) > 1)
+                                <label class="fi-ta-records-per-page-select">
+                                    <x-filament::input.wrapper
+                                        :prefix="__('filament::components/pagination.fields.records_per_page.label')"
+                                    >
+                                        <x-filament::input.select wire:model.live="tableRecordsPerPage">
+                                            @foreach ($paginationPageOptions as $option)
+                                                <option value="{{ $option }}">
+                                                    {{ $option === 'all' ? __('filament::components/pagination.fields.records_per_page.options.all') : $option }}
+                                                </option>
+                                            @endforeach
+                                        </x-filament::input.select>
+                                    </x-filament::input.wrapper>
+                                </label>
+                            @endif
+                        @endif
+
                         {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_REORDER_TRIGGER_BEFORE, scopes: static::class) }}
 
                         @if ($isReorderable)
@@ -316,11 +342,6 @@
 
                         {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_REORDER_TRIGGER_AFTER, scopes: static::class) }}
 
-                        @if ((! $isReordering) && count($toolbarActions))
-                            @foreach ($toolbarActions as $action)
-                                {{ $action }}
-                            @endforeach
-                        @endif
 
                         {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_GROUPING_SELECTOR_BEFORE, scopes: static::class) }}
 
@@ -486,45 +507,8 @@
                         {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_GROUPING_SELECTOR_AFTER, scopes: static::class) }}
                     </div>
 
-                    @if ($isGlobalSearchVisible || $hasFiltersTrigger || $hasColumnManager)
-                        <div>
-                            {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_SEARCH_BEFORE, scopes: static::class) }}
-
-                            @if ($isGlobalSearchVisible)
-                                @php
-                                    $searchPlaceholder = $getSearchPlaceholder();
-                                @endphp
-
-                                <x-filament-tables::search-field
-                                    :debounce="$searchDebounce"
-                                    :on-blur="$isSearchOnBlur"
-                                    :placeholder="$searchPlaceholder"
-                                />
-                            @endif
-
-                            @if ($hasPagination)
-                                @php
-                                    $paginationPageOptions = $getPaginationPageOptions();
-                                @endphp
-                                @if (count($paginationPageOptions) > 1)
-                                    <label class="fi-ta-records-per-page-select">
-                                        <x-filament::input.wrapper
-                                            :prefix="__('filament::components/pagination.fields.records_per_page.label')"
-                                        >
-                                            <x-filament::input.select wire:model.live="tableRecordsPerPage">
-                                                @foreach ($paginationPageOptions as $option)
-                                                    <option value="{{ $option }}">
-                                                        {{ $option === 'all' ? __('filament::components/pagination.fields.records_per_page.options.all') : $option }}
-                                                    </option>
-                                                @endforeach
-                                            </x-filament::input.select>
-                                        </x-filament::input.wrapper>
-                                    </label>
-                                @endif
-                            @endif
-
-                            {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_SEARCH_AFTER, scopes: static::class) }}
-
+                    @if ($hasFiltersTrigger || $hasColumnManager || ((! $isReordering) && count($toolbarActions)))
+                        <div class="fi-ta-actions fi-align-end fi-wrapped">
                             @if ($hasFiltersTrigger || $hasColumnManager)
                                 @if ($hasFiltersDialog)
                                     @if (($filtersLayout === FiltersLayout::Modal) || $filtersTriggerAction->isModalSlideOver())
@@ -720,6 +704,13 @@
                                 @endif
 
                                 {{ FilamentView::renderHook(TablesRenderHook::TOOLBAR_COLUMN_MANAGER_TRIGGER_AFTER, scopes: static::class) }}
+                            @endif
+
+                            {{-- Kanan: setelah Columns, tampilkan Export lalu New Category sesuai urutan toolbarActions() --}}
+                            @if ((! $isReordering) && count($toolbarActions))
+                                @foreach ($toolbarActions as $action)
+                                    {{ $action }}
+                                @endforeach
                             @endif
                         </div>
                     @endif

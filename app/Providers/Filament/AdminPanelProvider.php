@@ -26,14 +26,8 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->id('admin')
             ->path('admin')
-            ->viteTheme('resources/css/filament/admin/theme.css')
             ->colors([
                 'primary' => Color::hex('#2F4E3B'),
-                'danger' => Color::hex('#B85A43'),
-                'success' => Color::hex('#3F7A55'),
-                'warning' => Color::hex('#CDA756'),
-                'info' => Color::hex('#6CC4E7'),
-                'gray' => Color::hex('#5F665F'),
             ])
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\Filament\Admin\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\Filament\Admin\Pages')

@@ -4,13 +4,102 @@
 @source '../../../../resources/views/filament/admin/**/*';
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
-@source '../../../../resources/views/filament/admin/**/*';
 @source '../../../../resources/views/**/*.blade.php';
 @source '../../../../app/Livewire/**/*';
 @source '../../../../resources/views/livewire/**/*';
-
-/* Hide default table search field inside toolbar - using custom search outside instead */
-[data-custom-filament-table] .fi-ta-header-toolbar .fi-ta-search-field {
-    display: none !important;
-}
 @source '../../../../resources/views/components/**/*';
+
+/* =========================
+   SCCR SIDEBAR THEME
+   ========================= */
+
+
+   /* =========================
+   SCCR ADMIN SIDEBAR
+   ========================= */
+
+/* Background utama sidebar */
+.fi-sidebar,
+.fi-sidebar-ctn,
+.fi-sidebar-nav,
+.fi-sidebar-header,
+.fi-sidebar-nav-groups {
+    background-color: #2F4E3B !important;
+}
+
+/* Header/logo sidebar */
+.fi-sidebar-header {
+    border-bottom-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Label group menu */
+.fi-sidebar .fi-sidebar-group-label {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+/* =========================
+   SIDEBAR MENU BUTTON
+   ========================= */
+
+/* Tombol menu sidebar default */
+.fi-sidebar .fi-sidebar-item-button {
+    background-color: #3F6A50 !important;
+    color: #000000 !important;
+}
+
+/* Text dan icon menu default */
+.fi-sidebar .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-icon {
+    color: #000000 !important;
+}
+
+/* Tombol menu sidebar ketika hover */
+.fi-sidebar .fi-sidebar-item-button:hover {
+    background-color: #4A7A5B !important;
+    color: #000000 !important;
+}
+
+/* Text dan icon ketika hover */
+.fi-sidebar .fi-sidebar-item-button:hover .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-button:hover .fi-sidebar-item-icon {
+    color: #000000 !important;
+}
+
+/* Tombol menu yang sedang active */
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item-button[aria-current='page'] {
+    background-color: #1F3528 !important;
+    color: #000000 !important;
+    font-weight: 600 !important;
+}
+
+/* Text dan icon ketika active */
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-icon,
+.fi-sidebar .fi-sidebar-item-button[aria-current='page'] .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-button[aria-current='page'] .fi-sidebar-item-icon {
+    color: #000000 !important;
+}
+
+/* Dark mode tetap hijau */
+.dark .fi-sidebar,
+.dark .fi-sidebar-ctn,
+.dark .fi-sidebar-nav,
+.dark .fi-sidebar-header,
+.dark .fi-sidebar-nav-groups {
+    background-color: #2F4E3B !important;
+}
+
+.dark .fi-sidebar .fi-sidebar-item-button {
+    background-color: #3F6A50 !important;
+}
+
+.dark .fi-sidebar .fi-sidebar-item-button:hover {
+    background-color: #4A7A5B !important;
+}
+
+.dark .fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button,
+.dark .fi-sidebar .fi-sidebar-item-button[aria-current='page'] {
+    background-color: #1F3528 !important;
+}
+
