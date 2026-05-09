@@ -1,5 +1,43 @@
 <x-filament-panels::page>
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div
+        x-data="{
+            cart: {},
+            addToCart(id, name, price) {
+                if (this.cart[id]) {
+                    this.cart[id].quantity++
+                    this.cart[id].subtotal = this.cart[id].quantity * price
+                } else {
+                    this.cart[id] = {
+                        menu_item_id: id,
+                        name: name,
+                        price: price,
+                        quantity: 1,
+                        subtotal: price,
+                    }
+                }
+            },
+            updateQuantity(id, qty) {
+                if (qty <= 0) {
+                    delete this.cart[id]
+                    return
+                }
+                if (this.cart[id]) {
+                    this.cart[id].quantity = qty
+                    this.cart[id].subtotal = qty * this.cart[id].price
+                }
+            },
+            removeFromCart(id) {
+                delete this.cart[id]
+            },
+            get cartTotal() {
+                return Object.values(this.cart).reduce((sum, item) => sum + item.subtotal, 0)
+            },
+            formatPrice(amount) {
+                return 'Rp ' + amount.toLocaleString('id-ID')
+            },
+        }"
+        class="grid grid-cols-1 lg:grid-cols-3 gap-6"
+    >
         {{-- Menu Items Section --}}
         <div class="lg:col-span-2 space-y-6">
             {{-- Category Tabs --}}
@@ -30,14 +68,27 @@
                         
                         <div class="p-4">
                             <h3 class="font-semibold text-gray-900 mb-1">{{ $item->name }}</h3>
-                            <p class="text-sm text-gray-500 mb-3 line-clamp-2">{{ $item->description }}</p>
-                            <div class="flex items-center justify-between">
-                                <span class="text-lg font-bold text-primary-600">{{ $this->formatPrice($item->price) }}</span>
+                            <p class="text-sm text-gray-500 mb-1 line-clamp-2">{{ $item->description }}</p>
+
+                            <p class="text-lg font-bold text-primary-600 mb-3">{{ $this->formatPrice($item->price) }}</p>
+
+                            <div class="flex items-center gap-2">
                                 <button
-                                    wire:click="addToCart({{ $item->id }})"
-                                    class="px-3 py-1.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors duration-200"
+                                    @click="updateQuantity({{ $item->id }}, (cart[{{ $item->id }}]?.quantity || 0) - 1)"
+                                    :disabled="!(cart[{{ $item->id }}]?.quantity || 0)"
+                                    class="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                                 >
-                                    + Add
+                                    -
+                                </button>
+                                <span
+                                    class="w-8 text-center font-medium"
+                                    x-text="cart[{{ $item->id }}]?.quantity || 0"
+                                ></span>
+                                <button
+                                    @click="addToCart({{ $item->id }}, '{{ $item->name }}', {{ $item->price }})"
+                                    class="w-8 h-8 flex items-center justify-center rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+                                >
+                                    +
                                 </button>
                             </div>
                         </div>
@@ -53,32 +104,32 @@
 
                 {{-- Cart Items --}}
                 <div class="space-y-3 mb-6 max-h-96 overflow-y-auto">
-                    @forelse($cart as $itemId => $item)
+                    <template x-for="(item, id) in cart" :key="id">
                         <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                             <div class="flex-1">
-                                <p class="font-medium text-gray-900">{{ $item['name'] }}</p>
-                                <p class="text-sm text-gray-500">{{ $this->formatPrice($item['price']) }}</p>
+                                <p class="font-medium text-gray-900" x-text="item.name"></p>
+                                <p class="text-sm text-gray-500" x-text="formatPrice(item.price)"></p>
                             </div>
-                            
+
                             <div class="flex items-center gap-2">
                                 <button
-                                    wire:click="updateQuantity({{ $itemId }}, {{ $item['quantity'] - 1 }})"
+                                    @click="updateQuantity(id, item.quantity - 1)"
                                     class="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 transition-colors"
                                 >
                                     -
                                 </button>
-                                
-                                <span class="w-8 text-center font-medium">{{ $item['quantity'] }}</span>
-                                
+
+                                <span class="w-8 text-center font-medium" x-text="item.quantity"></span>
+
                                 <button
-                                    wire:click="updateQuantity({{ $itemId }}, {{ $item['quantity'] + 1 }})"
+                                    @click="updateQuantity(id, item.quantity + 1)"
                                     class="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 transition-colors"
                                 >
                                     +
                                 </button>
-                                
+
                                 <button
-                                    wire:click="removeFromCart({{ $itemId }})"
+                                    @click="removeFromCart(id)"
                                     class="ml-2 text-red-500 hover:text-red-700 transition-colors"
                                 >
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -87,75 +138,24 @@
                                 </button>
                             </div>
                         </div>
-                    @empty
-                        <p class="text-gray-500 text-center py-4">No items added yet</p>
-                    @endforelse
+                    </template>
+                    <p x-show="Object.keys(cart).length === 0" class="text-gray-500 text-center py-4">No items added yet</p>
                 </div>
 
                 {{-- Customer Form --}}
-                <div class="space-y-4 mb-6">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Customer Name</label>
-                        <input
-                            type="text"
-                            wire:model="customerName"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                            placeholder="Enter customer name"
-                        >
-                        @error('customerName')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                        <input
-                            type="tel"
-                            wire:model="customerPhone"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                            placeholder="Enter phone number"
-                        >
-                        @error('customerPhone')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Table</label>
-                        <select
-                            wire:model="tableId"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                        >
-                            <option value="">Select table</option>
-                            @foreach($this->tables as $table)
-                                <option value="{{ $table->id }}">Table {{ $table->number }}</option>
-                            @endforeach
-                        </select>
-                        @error('tableId')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
-                        <textarea
-                            wire:model="notes"
-                            rows="2"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                            placeholder="Any special requests..."
-                        ></textarea>
-                    </div>
+                <div class="mb-6">
+                    {{ $this->form }}
                 </div>
 
                 {{-- Total and Place Order --}}
                 <div class="border-t border-gray-200 pt-4">
                     <div class="flex items-center justify-between mb-4">
                         <span class="text-lg font-bold text-gray-900">Total</span>
-                        <span class="text-2xl font-bold text-primary-600">{{ $this->formatPrice($this->cartTotal) }}</span>
+                        <span class="text-2xl font-bold text-primary-600" x-text="formatPrice(cartTotal)"></span>
                     </div>
 
                     <button
-                        wire:click="placeOrder"
+                        @click="$wire.placeOrder(cart).then(() => { cart = {} })"
                         wire:loading.attr="disabled"
                         class="w-full py-3 bg-primary-600 text-white font-bold rounded-lg hover:bg-primary-700 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >

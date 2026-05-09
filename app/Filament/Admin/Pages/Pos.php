@@ -8,9 +8,15 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Table;
 use BackedEnum;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Form;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class Pos extends Page
 {
@@ -26,17 +32,12 @@ class Pos extends Page
 
     public $cart = [];
 
-    public $customerName = '';
-
-    public $customerPhone = '';
-
-    public $tableId = '';
-
-    public $notes = '';
+    public ?array $data = [];
 
     public function mount(): void
     {
         $this->selectedCategory = Category::first()?->id;
+        $this->form->fill();
     }
 
     public function getCategoriesProperty()
@@ -59,6 +60,40 @@ class Pos extends Page
     public function getTablesProperty()
     {
         return Table::where('is_active', true)->orderBy('number')->get();
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Form::make([
+                    TextInput::make('customerName')
+                        ->label('Customer Name')
+                        ->required()
+                        ->maxLength(255),
+                    TextInput::make('customerPhone')
+                        ->label('Phone Number')
+                        ->required()
+                        ->maxLength(255)
+                        ->tel(),
+                    Select::make('tableId')
+                        ->label('Table')
+                        ->options(
+                            Table::where('is_active', true)
+                                ->orderBy('number')
+                                ->get()
+                                ->mapWithKeys(fn (Table $table) => [$table->id => "Table {$table->number}"])
+                                ->toArray()
+                        )
+                        ->searchable()
+                        ->required(),
+                    Textarea::make('notes')
+                        ->label('Notes (Optional)')
+                        ->placeholder('Any special requests...')
+                        ->rows(2),
+                ])
+                    ->statePath('data'),
+            ]);
     }
 
     public function getCartTotalProperty(): int
@@ -108,29 +143,33 @@ class Pos extends Page
         $this->selectedCategory = $categoryId;
     }
 
-    public function placeOrder(): void
+    public function placeOrder(array $cartItems): void
     {
-        $this->validate([
-            'customerName' => 'required|string|max:255',
-            'customerPhone' => 'required|string|max:255',
-            'tableId' => 'required|exists:tables,id',
-            'cart' => 'required|array|min:1',
-        ]);
+        if (empty($cartItems)) {
+            Notification::make()
+                ->title('Cart is empty')
+                ->body('Please add items to the cart before placing an order.')
+                ->danger()
+                ->send();
+
+            return;
+        }
 
         try {
-            $totalAmount = collect($this->cart)->sum('subtotal');
+            $this->form->getState();
+            $totalAmount = collect($cartItems)->sum('subtotal');
 
-            DB::transaction(function () use ($totalAmount) {
+            DB::transaction(function () use ($totalAmount, $cartItems) {
                 $order = Order::create([
-                    'table_id' => $this->tableId,
-                    'customer_name' => $this->customerName,
-                    'customer_phone' => $this->customerPhone,
+                    'table_id' => $this->data['tableId'],
+                    'customer_name' => $this->data['customerName'],
+                    'customer_phone' => $this->data['customerPhone'],
                     'total_amount' => $totalAmount,
                     'status' => 'pending',
-                    'notes' => $this->notes,
+                    'notes' => $this->data['notes'] ?? '',
                 ]);
 
-                foreach ($this->cart as $item) {
+                foreach ($cartItems as $item) {
                     OrderItem::create([
                         'order_id' => $order->id,
                         'menu_item_id' => $item['menu_item_id'],
@@ -140,11 +179,7 @@ class Pos extends Page
                     ]);
                 }
 
-                $this->cart = [];
-                $this->customerName = '';
-                $this->customerPhone = '';
-                $this->tableId = '';
-                $this->notes = '';
+                $this->form->fill();
 
                 Notification::make()
                     ->title('Order placed successfully!')
@@ -152,6 +187,8 @@ class Pos extends Page
                     ->success()
                     ->send();
             });
+        } catch (ValidationException $e) {
+            return;
         } catch (\Exception $e) {
             Notification::make()
                 ->title('Error placing order')

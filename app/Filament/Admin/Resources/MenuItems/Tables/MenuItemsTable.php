@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\MenuItems\Tables;
 
 use App\Filament\Admin\Resources\MenuItems\MenuItemResource;
+use App\Models\MenuItem;
 use App\Services\TableExportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
@@ -10,14 +11,20 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Support\Enums\Size;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class MenuItemsTable
 {
@@ -58,10 +65,33 @@ class MenuItemsTable
                     ->label('Sort Order')
                     ->sortable()
                     ->toggleable(),
+
+                TextColumn::make('deleted_at')
+                    ->label('Status')
+                    ->badge()
+                    ->color(fn (MenuItem $record): string => $record->trashed() ? 'danger' : 'success')
+                    ->state(fn (MenuItem $record): string => $record->trashed() ? 'Deleted' : 'Active')
+                    ->sortable()
+                    ->toggleable(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->label(false)
+                    ->visible(fn (MenuItem $record): bool => ! $record->trashed()),
+                DeleteAction::make()
+                    ->label(false)
+                    ->visible(fn (MenuItem $record): bool => ! $record->trashed()),
+                RestoreAction::make()
+                    ->label(false)
+                    ->visible(fn (MenuItem $record): bool => $record->trashed()),
+                ForceDeleteAction::make()
+                    ->label(false)
+                    ->visible(fn (MenuItem $record): bool => $record->trashed()),
             ])
+            ->filters([])
+            ->modifyQueryUsing(fn (Builder $query) => $query->withoutGlobalScopes([
+                SoftDeletingScope::class,
+            ]))
             ->headerActions([
                 //
             ])
@@ -210,6 +240,8 @@ class MenuItemsTable
                         }),
 
                     DeleteBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
                 ])
                     ->label('Bulk Actions')
                     ->button(),
