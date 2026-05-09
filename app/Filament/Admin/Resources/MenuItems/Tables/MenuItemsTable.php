@@ -2,8 +2,8 @@
 
 namespace App\Filament\Admin\Resources\MenuItems\Tables;
 
-use App\Filament\Admin\Resources\MenuItems\MenuItemResource;
 use App\Models\MenuItem;
+use App\Services\CrudWorkFlowService;
 use App\Services\TableExportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
@@ -15,13 +15,17 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
-use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Support\Enums\Size;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -32,6 +36,12 @@ class MenuItemsTable
     {
         return $table
             ->columns([
+                ViewColumn::make('no')
+                    ->label('No')
+                    ->view('filament.tables.columns.row-number')
+                    ->state(fn ($record, $livewire) => $livewire->getTable()->getRecords()->search(fn ($item) => $item->is($record)) + 1)
+                    ->width('50px'),
+
                 ImageColumn::make('image')
                     ->label('Image')
                     ->size(60)
@@ -66,34 +76,179 @@ class MenuItemsTable
                     ->sortable()
                     ->toggleable(),
 
-                TextColumn::make('deleted_at')
+                TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn (MenuItem $record): string => $record->trashed() ? 'danger' : 'success')
-                    ->state(fn (MenuItem $record): string => $record->trashed() ? 'Deleted' : 'Active')
+                    ->color(fn (MenuItem $record): string => match ($record->status) {
+                        'draft' => 'warning',
+                        'saved' => 'success',
+                        'deleted' => 'danger',
+                        default => 'gray',
+                    })
+                    ->sortable()
+                    ->toggleable(),
+
+                TextColumn::make('creator.name')
+                    ->label('Created By')
                     ->sortable()
                     ->toggleable(),
             ])
             ->recordActions([
                 EditAction::make()
                     ->label(false)
-                    ->visible(fn (MenuItem $record): bool => ! $record->trashed()),
+                    ->visible(fn (MenuItem $record): bool => CrudWorkFlowService::canEdit($record)),
+                Action::make('saveDraft')
+                    ->label(false)
+                    ->icon('heroicon-m-document')
+                    ->color('warning')
+                    ->visible(fn (MenuItem $record): bool => CrudWorkFlowService::canSaveDraft($record))
+                    ->fillForm(fn (MenuItem $record): array => $record->toArray())
+                    ->schema([
+                        Select::make('category_id')
+                            ->relationship('category', 'name')
+                            ->required()
+                            ->searchable()
+                            ->preload(),
+                        TextInput::make('name')
+                            ->required()
+                            ->maxLength(255),
+                        Textarea::make('description')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                        TextInput::make('price')
+                            ->required()
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->step(1000),
+                        FileUpload::make('image')
+                            ->image()
+                            ->directory('menu-items')
+                            ->visibility('public')
+                            ->nullable(),
+                        Toggle::make('is_available')
+                            ->default(true)
+                            ->label('Available'),
+                        TextInput::make('sort_order')
+                            ->numeric()
+                            ->default(0),
+                        Textarea::make('notes')
+                            ->rows(2)
+                            ->columnSpanFull()
+                            ->placeholder('Optional notes...'),
+                    ])
+                    ->action(function (array $data, MenuItem $record) {
+                        $data = CrudWorkFlowService::draft($data);
+                        $record->update($data);
+                    }),
                 DeleteAction::make()
                     ->label(false)
-                    ->visible(fn (MenuItem $record): bool => ! $record->trashed()),
+                    ->visible(fn (MenuItem $record): bool => CrudWorkFlowService::canEdit($record))
+                    ->action(function (MenuItem $record) {
+                        CrudWorkFlowService::delete($record);
+                    }),
                 RestoreAction::make()
                     ->label(false)
-                    ->visible(fn (MenuItem $record): bool => $record->trashed()),
+                    ->visible(fn (MenuItem $record): bool => $record->trashed())
+                    ->action(function (MenuItem $record) {
+                        CrudWorkFlowService::restore($record);
+                    }),
                 ForceDeleteAction::make()
                     ->label(false)
                     ->visible(fn (MenuItem $record): bool => $record->trashed()),
+                Action::make('duplicate')
+                    ->label(false)
+                    ->icon('heroicon-o-document-duplicate')
+                    ->visible(fn (MenuItem $record): bool => CrudWorkFlowService::canDuplicate($record))
+                    ->fillForm(fn (MenuItem $record): array => CrudWorkFlowService::duplicate($record))
+                    ->schema([
+                        Select::make('category_id')
+                            ->relationship('category', 'name')
+                            ->required()
+                            ->searchable()
+                            ->preload(),
+                        TextInput::make('name')
+                            ->required()
+                            ->maxLength(255),
+                        Textarea::make('description')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                        TextInput::make('price')
+                            ->required()
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->step(1000),
+                        FileUpload::make('image')
+                            ->image()
+                            ->directory('menu-items')
+                            ->visibility('public')
+                            ->nullable(),
+                        Toggle::make('is_available')
+                            ->default(true)
+                            ->label('Available'),
+                        TextInput::make('sort_order')
+                            ->numeric()
+                            ->default(0),
+                        Textarea::make('notes')
+                            ->rows(2)
+                            ->columnSpanFull()
+                            ->placeholder('Optional notes...'),
+                    ])
+                    ->action(function (array $data) {
+                        $data = CrudWorkFlowService::save($data);
+                        MenuItem::create($data);
+                    }),
             ])
             ->filters([])
-            ->modifyQueryUsing(fn (Builder $query) => $query->withoutGlobalScopes([
-                SoftDeletingScope::class,
-            ]))
+            ->modifyQueryUsing(function (Builder $query) {
+                return $query
+                    ->withoutGlobalScopes([SoftDeletingScope::class])
+                    ->where(function ($q) {
+                        $q->saved()->orWhereNotNull('deleted_at');
+                    });
+            })
             ->headerActions([
-                //
+                Action::make('saveDraft')
+                    ->label('Save Draft')
+                    ->icon('heroicon-m-document')
+                    ->color('warning')
+                    ->visible(fn (): bool => true)
+                    ->schema([
+                        Select::make('category_id')
+                            ->relationship('category', 'name')
+                            ->required()
+                            ->searchable()
+                            ->preload(),
+                        TextInput::make('name')
+                            ->required()
+                            ->maxLength(255),
+                        Textarea::make('description')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                        TextInput::make('price')
+                            ->required()
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->step(1000),
+                        FileUpload::make('image')
+                            ->image()
+                            ->directory('menu-items')
+                            ->visibility('public')
+                            ->nullable(),
+                        Toggle::make('is_available')
+                            ->default(true)
+                            ->label('Available'),
+                        TextInput::make('sort_order')
+                            ->numeric()
+                            ->default(0),
+                        Textarea::make('notes')
+                            ->rows(2)
+                            ->columnSpanFull()
+                            ->placeholder('Optional notes...'),
+                    ])
+                    ->action(function (array $data) {
+                        $data = CrudWorkFlowService::draft($data);
+                        MenuItem::create($data);
+                    }),
             ])
             ->toolbarActions([
                 ActionGroup::make([
@@ -169,11 +324,6 @@ class MenuItemsTable
                     ->button()
                     ->color('gray'),
 
-                CreateAction::make()
-                    ->label('')
-                    ->icon('heroicon-m-plus-circle')
-                    ->url(fn (): string => MenuItemResource::getUrl('create')),
-
                 BulkActionGroup::make([
                     BulkAction::make('exportSelectedExcel')
                         ->label('Export Selected Excel')
@@ -240,11 +390,14 @@ class MenuItemsTable
                         }),
 
                     DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
                 ])
                     ->label('Bulk Actions')
                     ->button(),
+
+                CreateAction::make()
+                    ->label('')
+                    ->icon('heroicon-m-plus-circle')
+                    ->createAnother(false),
             ])
             ->columnManagerTriggerAction(
                 fn (Action $action) => $action
@@ -253,6 +406,7 @@ class MenuItemsTable
                     ->icon('heroicon-m-adjustments-horizontal')
                     ->size(Size::Medium)
             )
-            ->deferColumnManager(false);
+            ->deferColumnManager(false)
+            ->paginated([10, 25, 50, 100, 'all']);
     }
 }

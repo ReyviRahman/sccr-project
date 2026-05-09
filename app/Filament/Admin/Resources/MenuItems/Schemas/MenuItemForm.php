@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Resources\MenuItems\Schemas;
 
-use App\Models\Category;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -43,6 +42,10 @@ class MenuItemForm
                 TextInput::make('sort_order')
                     ->numeric()
                     ->default(0),
+                Textarea::make('notes')
+                    ->rows(2)
+                    ->columnSpanFull()
+                    ->placeholder('Optional notes...'),
             ]);
     }
 }

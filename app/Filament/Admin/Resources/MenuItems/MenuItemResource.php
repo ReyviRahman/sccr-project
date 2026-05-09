@@ -2,12 +2,11 @@
 
 namespace App\Filament\Admin\Resources\MenuItems;
 
-use App\Filament\Admin\Resources\MenuItems\Pages\CreateMenuItem;
-use App\Filament\Admin\Resources\MenuItems\Pages\EditMenuItem;
 use App\Filament\Admin\Resources\MenuItems\Pages\ListMenuItems;
 use App\Filament\Admin\Resources\MenuItems\Schemas\MenuItemForm;
 use App\Filament\Admin\Resources\MenuItems\Tables\MenuItemsTable;
 use App\Models\MenuItem;
+use App\Services\CrudWorkFlowService;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -27,6 +26,16 @@ class MenuItemResource extends Resource
         return MenuItemForm::configure($schema);
     }
 
+    protected static function mutateFormDataBeforeCreate(array $data): array
+    {
+        return CrudWorkFlowService::save($data);
+    }
+
+    protected static function mutateFormDataBeforeSave(array $data): array
+    {
+        return CrudWorkFlowService::save($data);
+    }
+
     public static function table(Table $table): Table
     {
         return MenuItemsTable::configure($table);
@@ -43,8 +52,6 @@ class MenuItemResource extends Resource
     {
         return [
             'index' => ListMenuItems::route('/'),
-            'create' => CreateMenuItem::route('/create'),
-            'edit' => EditMenuItem::route('/{record}/edit'),
         ];
     }
 
